@@ -1,0 +1,83 @@
+{% if ids %}<script async src="https://www.googletagmanager.com/gtag/js?id={{ ids|first }}"></script>{% endif %}
+<script type="text/javascript">
+window.dataLayer = window.dataLayer || [];
+window.gtag = window.gtag || function() { dataLayer.push(arguments); };
+(function() {
+    var config = {{ config|json_encode(15) }};
+
+    if (config.gtag) {
+        gtag('consent', 'default', { ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted', analytics_storage: 'granted' });
+        gtag('js', new Date());
+        {% for id in ids %}
+        gtag('config', '{{ id }}'{% if config.user and id|slice(0, 3) == 'AW-' %}, { allow_enhanced_conversions: true }{% endif %});
+        {% endfor %}
+    }
+
+    if (config.gtm) {
+        dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+
+        var script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://www.googletagmanager.com/gtm.js?id={{ gtm }}';
+        document.head.appendChild(script);
+    }
+
+    var names = { contact: 'generate_lead' };
+
+    fc.onTrack(function(e) {
+        var name = names[e.event] || e.event;
+        var data = {};
+
+        if (e.items) {
+            data.currency = e.currency;
+            data.value = e.value;
+            data.items = $.map(e.items, function(item) {
+                return { item_id: String(item[config.item] || item.product_id), item_name: item.name, item_brand: item.brand || undefined, item_category: item.category || undefined, price: item.price, quantity: item.quantity };
+            });
+        }
+
+        if (e.event == 'search') {
+            data.search_term = e.term;
+        }
+
+        if (e.event == 'sign_up') {
+            data.method = 'shop';
+        }
+
+        if (e.event == 'add_shipping_info') {
+            data.shipping_tier = e.method;
+        }
+
+        if (e.event == 'add_payment_info') {
+            data.payment_type = e.method;
+        }
+
+        if (e.event == 'purchase') {
+            data.transaction_id = String(e.order_id);
+            data.tax = e.tax;
+            data.shipping = e.shipping;
+
+            if (e.coupon) {
+                data.coupon = e.coupon;
+            }
+        }
+
+        if (config.gtag) {
+            if (e.event == 'purchase' && !$.isEmptyObject(config.user)) {
+                gtag('set', 'user_data', config.user);
+            }
+
+            gtag('event', name, data);
+
+            if (e.event == 'purchase' && config.purchase) {
+                gtag('event', 'conversion', { send_to: config.purchase, value: e.value, currency: e.currency, transaction_id: String(e.order_id) });
+            }
+        }
+
+        if (config.gtm) {
+            dataLayer.push({ ecommerce: null });
+            dataLayer.push(e.items ? { event: name, ecommerce: data } : $.extend({ event: name }, data));
+        }
+    });
+})();
+</script>

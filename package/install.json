@@ -1,0 +1,9 @@
+{
+  "name": "Google Analytics and Ads",
+  "code": "google_tag",
+  "version": "1.0.0",
+  "author": "Fossasoft",
+  "link": "https://github.com/fossasoft/f-commerce-google",
+  "description": "Google Analytics 4 and Google Ads conversions, after the visitor accepts cookies.",
+  "update": "github:fossasoft/f-commerce-google"
+}
