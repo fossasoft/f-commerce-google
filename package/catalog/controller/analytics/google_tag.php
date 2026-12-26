@@ -1,9 +1,15 @@
 <?php
 namespace Fcommerce\Catalog\Controller\Extension\GoogleTag\Analytics;
+
+use Fcommerce\System\Library\Storefront;
+
 /**
  * Class GoogleTag
  *
  * The code in the head of each page. The shop keeps it back until the visitor accepts cookies.
+ *
+ * Since f-commerce 3.2 a visitor can say yes to statistics and no to advertising, or the other way round. Then Google Ads,
+ * or Google Analytics, stays out of the page.
  */
 class GoogleTag extends \Fcommerce\System\Engine\Controller {
 	/**
@@ -21,12 +27,17 @@ class GoogleTag extends \Fcommerce\System\Engine\Controller {
 			return '';
 		}
 
+		// null when the visitor has not answered yet: then the page says it, with fc:consent
+		$statistics = Storefront::consent($this->config, $this->request, 'statistics');
+		$marketing = Storefront::consent($this->config, $this->request, 'marketing');
+
 		$data['config'] = [
-			'gtm'      => (bool)$data['gtm'],
-			'gtag'     => (bool)$data['ids'],
+			'consent'  => $statistics === null ? null : ['statistics' => $statistics, 'marketing' => $marketing],
+			'ids'      => $data['ids'],
+			'gtm'      => $data['gtm'],
 			'purchase' => $setting('ads') && $setting('purchase_label') ? $setting('ads') . '/' . $setting('purchase_label') : '',
 			'item'     => $setting('item_id') ?: 'product_id',
-			'user'     => (object)($setting('enhanced') && $setting('ads') ? $this->buyer() : [])
+			'user'     => (object)($setting('enhanced') && $setting('ads') && $marketing !== false ? $this->buyer() : [])
 		];
 
 		return $this->load->view('extension/google_tag/analytics/google_tag', $data);

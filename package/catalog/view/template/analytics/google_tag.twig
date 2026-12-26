@@ -1,83 +1,122 @@
-{% if ids %}<script async src="https://www.googletagmanager.com/gtag/js?id={{ ids|first }}"></script>{% endif %}
 <script type="text/javascript">
 window.dataLayer = window.dataLayer || [];
 window.gtag = window.gtag || function() { dataLayer.push(arguments); };
 (function() {
     var config = {{ config|json_encode(15) }};
 
-    if (config.gtag) {
-        gtag('consent', 'default', { ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted', analytics_storage: 'granted' });
-        gtag('js', new Date());
-        {% for id in ids %}
-        gtag('config', '{{ id }}'{% if config.user and id|slice(0, 3) == 'AW-' %}, { allow_enhanced_conversions: true }{% endif %});
-        {% endfor %}
-    }
-
-    if (config.gtm) {
-        dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-
+    var load = function(url) {
         var script = document.createElement('script');
         script.async = true;
-        script.src = 'https://www.googletagmanager.com/gtm.js?id={{ gtm }}';
+        script.src = url;
         document.head.appendChild(script);
-    }
+    };
 
-    var names = { contact: 'generate_lead' };
+    // statistics is Google Analytics, marketing is Google Ads. The visitor can say yes to one of them.
+    var start = function(consent) {
+        var ads = consent.marketing ? 'granted' : 'denied';
 
-    fc.onTrack(function(e) {
-        var name = names[e.event] || e.event;
-        var data = {};
+        var ids = $.grep(config.ids, function(id) {
+            return id.slice(0, 3) == 'AW-' ? consent.marketing : consent.statistics;
+        });
 
-        if (e.items) {
-            data.currency = e.currency;
-            data.value = e.value;
-            data.items = $.map(e.items, function(item) {
-                return { item_id: String(item[config.item] || item.product_id), item_name: item.name, item_brand: item.brand || undefined, item_category: item.category || undefined, price: item.price, quantity: item.quantity };
+        if (ids.length || (config.gtm && !(consent.statistics && consent.marketing))) {
+            gtag('consent', 'default', { ad_storage: ads, ad_user_data: ads, ad_personalization: ads, analytics_storage: consent.statistics ? 'granted' : 'denied' });
+        }
+
+        if (ids.length) {
+            load('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(ids[0]));
+
+            gtag('js', new Date());
+
+            $.each(ids, function(i, id) {
+                if (id.slice(0, 3) == 'AW-' && !$.isEmptyObject(config.user)) {
+                    gtag('config', id, { allow_enhanced_conversions: true });
+                } else {
+                    gtag('config', id);
+                }
             });
         }
 
-        if (e.event == 'search') {
-            data.search_term = e.term;
-        }
-
-        if (e.event == 'sign_up') {
-            data.method = 'shop';
-        }
-
-        if (e.event == 'add_shipping_info') {
-            data.shipping_tier = e.method;
-        }
-
-        if (e.event == 'add_payment_info') {
-            data.payment_type = e.method;
-        }
-
-        if (e.event == 'purchase') {
-            data.transaction_id = String(e.order_id);
-            data.tax = e.tax;
-            data.shipping = e.shipping;
-
-            if (e.coupon) {
-                data.coupon = e.coupon;
-            }
-        }
-
-        if (config.gtag) {
-            if (e.event == 'purchase' && !$.isEmptyObject(config.user)) {
-                gtag('set', 'user_data', config.user);
-            }
-
-            gtag('event', name, data);
-
-            if (e.event == 'purchase' && config.purchase) {
-                gtag('event', 'conversion', { send_to: config.purchase, value: e.value, currency: e.currency, transaction_id: String(e.order_id) });
-            }
-        }
-
         if (config.gtm) {
-            dataLayer.push({ ecommerce: null });
-            dataLayer.push(e.items ? { event: name, ecommerce: data } : $.extend({ event: name }, data));
+            dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+
+            load('https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(config.gtm));
         }
-    });
+
+        if (ids.length || config.gtm) {
+            track(ids.length > 0, consent.marketing);
+        }
+    };
+
+    var names = { contact: 'generate_lead' };
+
+    var track = function(tag, marketing) {
+        fc.onTrack(function(e) {
+            var name = names[e.event] || e.event;
+            var data = {};
+
+            if (e.items) {
+                data.currency = e.currency;
+                data.value = e.value;
+                data.items = $.map(e.items, function(item) {
+                    return { item_id: String(item[config.item] || item.product_id), item_name: item.name, item_brand: item.brand || undefined, item_category: item.category || undefined, price: item.price, quantity: item.quantity };
+                });
+            }
+
+            if (e.event == 'search') {
+                data.search_term = e.term;
+            }
+
+            if (e.event == 'sign_up') {
+                data.method = 'shop';
+            }
+
+            if (e.event == 'add_shipping_info') {
+                data.shipping_tier = e.method;
+            }
+
+            if (e.event == 'add_payment_info') {
+                data.payment_type = e.method;
+            }
+
+            if (e.event == 'purchase') {
+                data.transaction_id = String(e.order_id);
+                data.tax = e.tax;
+                data.shipping = e.shipping;
+
+                if (e.coupon) {
+                    data.coupon = e.coupon;
+                }
+            }
+
+            if (tag) {
+                if (e.event == 'purchase' && marketing && !$.isEmptyObject(config.user)) {
+                    gtag('set', 'user_data', config.user);
+                }
+
+                gtag('event', name, data);
+
+                if (e.event == 'purchase' && marketing && config.purchase) {
+                    gtag('event', 'conversion', { send_to: config.purchase, value: e.value, currency: e.currency, transaction_id: String(e.order_id) });
+                }
+            }
+
+            if (config.gtm) {
+                dataLayer.push({ ecommerce: null });
+                dataLayer.push(e.items ? { event: name, ecommerce: data } : $.extend({ event: name }, data));
+            }
+        });
+    };
+
+    if (config.consent) {
+        start(config.consent);
+    } else {
+        // The visitor just answered: the shop says what, right after it puts this code in the page
+        $(document).one('fc:consent', function(e, agree, kinds) {
+            kinds = kinds || {};
+
+            start({ statistics: agree || !!kinds.statistics, marketing: agree || !!kinds.marketing });
+        });
+    }
 })();
 </script>

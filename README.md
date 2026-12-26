@@ -84,6 +84,7 @@ php fc extension install analytics google_tag
 ## Good to know
 
 - With the cookie notice on (System > Settings > Option), nothing loads and nothing is sent until the visitor accepts. **Without the notice it runs for everyone**, which is not allowed in the EU.
+- The visitor can say yes to statistics or to marketing alone. **System > EU law** says which kind this extension is. With statistics only Analytics runs, with marketing only Google Ads.
 - **Product ID** must match the ids in your product feed, or ads cannot show the right products.
 - Use either the IDs or a Tag Manager container that has the same tags, not both. Otherwise everything counts twice.
 - Enhanced conversions send the hashed email and telephone of the customer to Google Ads. Say so in your privacy policy.
